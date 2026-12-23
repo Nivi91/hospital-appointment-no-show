@@ -1,11 +1,7 @@
-
 import streamlit as st
 import pandas as pd
 import joblib
 from pathlib import Path
-
-# 1. Load dataset and saved model files
-
 BASE_DIR = Path(__file__).resolve().parent
 
 data_path = BASE_DIR / "hospital_appointment.csv"
@@ -26,10 +22,7 @@ df_app = df_app.rename(columns={
 df_app["ScheduledDay"] = pd.to_datetime(df_app["ScheduledDay"])
 df_app["AppointmentDay"] = pd.to_datetime(df_app["AppointmentDay"])
 
-df_app["wait_days"] = (
-    df_app["AppointmentDay"]
-    - df_app["ScheduledDay"].dt.normalize()
-).dt.days
+df_app["wait_days"] = (df_app["AppointmentDay"] - df_app["ScheduledDay"].dt.normalize()).dt.days
 
 df_app = df_app[df_app["wait_days"] >= 0].copy()
 
@@ -37,52 +30,42 @@ model = joblib.load(BASE_DIR / "no_show_model.pkl")
 preprocessor = joblib.load(BASE_DIR / "no_show_preprocessor.pkl")
 final_threshold = joblib.load(BASE_DIR / "no_show_threshold.pkl")
 
-
-# 2. Page configuration
-
 st.set_page_config(
     page_title="Hospital Appointment No-Show Prediction",
     page_icon="🏥",
     layout="centered"
 )
-
 st.title("🏥 Hospital Appointment No-Show Prediction")
 st.write("Enter patient appointment details to estimate no-show risk.")
-
-# 3. Patient lookup
-
 st.subheader("Patient Lookup")
 
-patient_id_input = st.text_input("Enter Patient ID")
-
+patient_id_input = st.text_input(
+    "Enter Patient ID"
+)
 patient_matches = pd.DataFrame()
+
 previous_appointments = 0
 previous_no_shows = 0
 previous_no_show_rate = 0.0
 
 if patient_id_input:
-
     patient_matches = df_app[
-        df_app["patient_id"].astype(str)
-        == patient_id_input.strip()
+        df_app["patient_id"].astype(str) == patient_id_input.strip()
     ]
 
     if patient_matches.empty:
         st.warning("Patient ID not found in the dataset.")
-
     else:
-
         st.success(
-            f"{len(patient_matches)} appointment(s) found."
+            f"{len(patient_matches)} appointment(s) found for this Patient ID."
         )
 
+        # Sort appointments chronologically
         patient_matches = patient_matches.sort_values(
             ["AppointmentDay", "appointment_id"]
         ).reset_index(drop=True)
 
-        appointment_options = (
-            patient_matches["appointment_id"].astype(str).tolist()
-        )
+        appointment_options = patient_matches["appointment_id"].astype(str).tolist()
 
         selected_appointment = st.selectbox(
             "Select Appointment ID",
@@ -90,22 +73,20 @@ if patient_id_input:
         )
 
         selected_row = patient_matches[
-            patient_matches["appointment_id"].astype(str)
-            == selected_appointment
+            patient_matches["appointment_id"].astype(str) == selected_appointment
         ].iloc[0]
 
+        # Calculate previous appointment history
+
+        patient_id = patient_id_input.strip()
         selected_date = selected_row["AppointmentDay"]
         selected_id = str(selected_row["appointment_id"])
-
         previous_records = df_app[
-            (df_app["patient_id"].astype(str) == patient_id_input.strip())
-            &
+            (df_app["patient_id"].astype(str) == patient_id) &
             (
-                (df_app["AppointmentDay"] < selected_date)
-                |
+                (df_app["AppointmentDay"] < selected_date) |
                 (
-                    (df_app["AppointmentDay"] == selected_date)
-                    &
+                    (df_app["AppointmentDay"] == selected_date) &
                     (df_app["appointment_id"] < selected_id)
                 )
             )
@@ -114,17 +95,17 @@ if patient_id_input:
         previous_appointments = len(previous_records)
 
         previous_no_shows = (
-            previous_records["No-show"].eq("Yes").sum()
+            previous_records["No-show"]
+            .eq("Yes")
+            .sum()
         )
 
         if previous_appointments > 0:
             previous_no_show_rate = (
                 previous_no_shows / previous_appointments
             )
-
-
-# 4. Patient details
-
+        else:
+            previous_no_show_rate = 0.0
 st.subheader("Patient Details")
 
 if patient_id_input and not patient_matches.empty:
@@ -155,16 +136,15 @@ else:
 
     with col1:
         gender = st.selectbox("Gender", ["F", "M"])
-        age = st.number_input(
-            "Age", min_value=0, max_value=115, value=44
-        )
+        age = st.number_input("Age", min_value=0, max_value=115, value=44)
 
         neighbourhood_options = sorted(
             df_app["Neighbourhood"].dropna().unique()
         )
 
         neighbourhood = st.selectbox(
-            "Neighbourhood", neighbourhood_options
+            "Neighbourhood",
+            neighbourhood_options
         )
 
         scholarship = st.selectbox("Scholarship", [0, 1])
@@ -176,9 +156,6 @@ else:
         handicap = st.selectbox("Handicap", [0, 1, 2, 3, 4])
         sms_received = st.selectbox("SMS Received", [0, 1])
 
-
-# 5. Appointment details
-
 st.subheader("Appointment Details")
 
 if patient_id_input and not patient_matches.empty:
@@ -187,8 +164,8 @@ if patient_id_input and not patient_matches.empty:
     appointment_day = selected_row["AppointmentDay"]
 
     wait_days = (
-        appointment_day.normalize() - scheduled_day.normalize()
-    ).days
+    appointment_day.normalize() - scheduled_day.normalize()
+).days
 
     appointment_weekday = appointment_day.strftime("%A")
     appointment_month = appointment_day.month
@@ -207,7 +184,10 @@ else:
 
     with col1:
         wait_days = st.number_input(
-            "Waiting Days", min_value=0, max_value=365, value=3
+            "Waiting Days",
+            min_value=0,
+            max_value=365,
+            value=3
         )
 
         appointment_weekday = st.selectbox(
@@ -217,32 +197,34 @@ else:
         )
 
         appointment_month = st.number_input(
-            "Appointment Month", min_value=1, max_value=12, value=6
+            "Appointment Month",
+            min_value=1,
+            max_value=12,
+            value=6
         )
 
     with col2:
         appointment_day_num = st.number_input(
-            "Appointment Day", min_value=1, max_value=31, value=3
+            "Appointment Day",
+            min_value=1,
+            max_value=31,
+            value=3
         )
 
         scheduled_hour = st.number_input(
-            "Scheduled Hour", min_value=0, max_value=23, value=10
+            "Scheduled Hour",
+            min_value=0,
+            max_value=23,
+            value=10
         )
 
-
-# 6. Patient history
-
 st.subheader("Patient History")
-
-st.caption(
-    "Automatically calculated from the patient's previous appointments."
-)
+st.caption("Automatically calculated from the patient's previous appointments.")
 
 if patient_id_input and not patient_matches.empty:
 
     st.write("**Previous Appointments:**", previous_appointments)
     st.write("**Previous No-shows:**", previous_no_shows)
-
     st.write(
         "**Previous No-show Rate:**",
         f"{previous_no_show_rate * 100:.1f}%"
@@ -250,12 +232,8 @@ if patient_id_input and not patient_matches.empty:
 
 else:
 
-    st.write(
-        "Enter a Patient ID to automatically calculate patient history."
-    )
-
-
-# 7. Derived features
+    st.write("Enter a Patient ID to automatically calculate patient history.")
+# Automatically calculate derived features
 
 if age < 18:
     age_group = "Child"
@@ -265,6 +243,7 @@ elif age < 60:
     age_group = "Adult"
 else:
     age_group = "Senior"
+
 
 if wait_days == 0:
     wait_time_group = "Same Day"
@@ -279,13 +258,10 @@ elif wait_days <= 30:
 else:
     wait_time_group = "More than 30 Days"
 
+
 appointment_weekend = int(
     appointment_weekday in ["Saturday", "Sunday"]
 )
-
-
-# 8. Prediction
-
 if st.button("Predict No-Show Risk"):
 
     patient_data = {
@@ -317,16 +293,12 @@ if st.button("Predict No-Show Risk"):
 
     probability = model.predict_proba(processed_data)[0, 1]
 
-    # Use the final threshold selected in the notebook
-
     if probability < final_threshold:
         risk = "Low Risk"
     elif probability < 0.50:
         risk = "Medium Risk"
     else:
         risk = "High Risk"
-
-    # Prediction result
 
     st.subheader("Prediction Result")
 
@@ -342,8 +314,6 @@ if st.button("Predict No-Show Risk"):
     else:
         st.success("🟢 Low Risk")
 
-    # Recommended action
-
     if risk == "High Risk":
         st.write(
             "**Recommended Action:** Contact the patient and confirm the appointment."
@@ -356,42 +326,63 @@ if st.button("Predict No-Show Risk"):
         st.write(
             "**Recommended Action:** No additional action required."
         )
-
-    # Model explainability
-
+    st.info(
+        f"The model estimates a {probability * 100:.1f}% no-show risk score for this appointment. "
+        f"The selected decision threshold is {final_threshold:.0%}."
+    )
     st.subheader("Key Factors Influencing Prediction")
 
     st.caption(
-        "These features represent patterns learned by the model. "
-        "They are associations, not proof of causation."
+        "These results describe patterns learned by the model. "
+        "They are associations, not proof that a feature causes a patient to miss an appointment."
     )
 
     feature_names = preprocessor.get_feature_names_out()
 
-    if hasattr(model, "feature_importances_"):
+    if hasattr(model, "coef_"):
+        # Logistic Regression: show patient-specific signed contributions.
+        contributions = processed_data[0] * model.coef_[0]
+        explanation = pd.DataFrame({
+            "feature": feature_names,
+            "contribution": contributions
+        })
 
+        positive_factors = (
+            explanation[explanation["contribution"] > 0]
+            .sort_values("contribution", ascending=False)
+            .head(5)
+        )
+        negative_factors = (
+            explanation[explanation["contribution"] < 0]
+            .sort_values("contribution")
+            .head(3)
+        )
+
+        if not positive_factors.empty:
+            st.write("**Factors increasing the model score:**")
+            for _, row in positive_factors.iterrows():
+                clean_feature = row["feature"].replace("num__", "").replace("cat__", "")
+                st.write(f"• {clean_feature} ↑ (contribution: +{row['contribution']:.3f})")
+
+        if not negative_factors.empty:
+            st.write("**Factors reducing the model score:**")
+            for _, row in negative_factors.iterrows():
+                clean_feature = row["feature"].replace("num__", "").replace("cat__", "")
+                st.write(f"• {clean_feature} ↓ (contribution: {row['contribution']:.3f})")
+
+    elif hasattr(model, "feature_importances_"):
+        # Tree-based models: show global feature importance, not patient-specific direction.
         importance = pd.DataFrame({
             "feature": feature_names,
             "importance": model.feature_importances_
-        }).sort_values(
-            "importance", ascending=False
-        ).head(10)
+        }).sort_values("importance", ascending=False).head(8)
 
-        importance["feature"] = (
-            importance["feature"]
-            .str.replace("num__", "", regex=False)
-            .str.replace("cat__", "", regex=False)
-        )
-
-        st.write("**Top features used by the Random Forest model:**")
-
-        st.dataframe(
-            importance,
-            hide_index=True,
-            use_container_width=True
-        )
+        st.write("**Top features used by the selected model:**")
+        st.dataframe(importance, hide_index=True, use_container_width=True)
 
     else:
-        st.warning(
-            "Feature importance is not available for the loaded model."
+        st.info(
+            "Built-in feature importance is not available for this model. "
+            "A model-agnostic method such as SHAP can be added for deeper explanations."
         )
+
