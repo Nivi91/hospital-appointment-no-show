@@ -26,7 +26,17 @@ df_app["wait_days"] = (df_app["AppointmentDay"] - df_app["ScheduledDay"].dt.norm
 
 df_app = df_app[df_app["wait_days"] >= 0].copy()
 
-model = joblib.load(BASE_DIR / "no_show_model.pkl")
+from huggingface_hub import hf_hub_download
+
+model_path = hf_hub_download(
+    repo_id="Niveditha26/hospital-no-show-model",
+    filename="no_show_model_compressed.pkl",
+    repo_type="model",
+    token=st.secrets["HF_TOKEN"]
+)
+
+model = joblib.load(model_path)
+
 preprocessor = joblib.load(BASE_DIR / "no_show_preprocessor.pkl")
 final_threshold = joblib.load(BASE_DIR / "no_show_threshold.pkl")
 
