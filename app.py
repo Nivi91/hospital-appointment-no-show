@@ -26,19 +26,8 @@ df_app["wait_days"] = (df_app["AppointmentDay"] - df_app["ScheduledDay"].dt.norm
 
 df_app = df_app[df_app["wait_days"] >= 0].copy()
 
-from huggingface_hub import hf_hub_download
-
-model_path = hf_hub_download(
-    repo_id="Niveditha26/hospital-no-show-model",
-    filename="no_show_model_compressed.pkl",
-    repo_type="model",
-    token=st.secrets["HF_TOKEN"]
-)
-
-model = joblib.load(model_path)
-
+model = joblib.load(BASE_DIR / "no_show_model.pkl")
 preprocessor = joblib.load(BASE_DIR / "no_show_preprocessor.pkl")
-final_threshold = joblib.load(BASE_DIR / "no_show_threshold.pkl")
 
 st.set_page_config(
     page_title="Hospital Appointment No-Show Prediction",
@@ -303,7 +292,7 @@ if st.button("Predict No-Show Risk"):
 
     probability = model.predict_proba(processed_data)[0, 1]
 
-    if probability < final_threshold:
+    if probability < 0.30:
         risk = "Low Risk"
     elif probability < 0.50:
         risk = "Medium Risk"
@@ -337,8 +326,7 @@ if st.button("Predict No-Show Risk"):
             "**Recommended Action:** No additional action required."
         )
     st.info(
-        f"The model estimates a {probability * 100:.1f}% no-show risk score for this appointment. "
-        f"The selected decision threshold is {final_threshold:.0%}."
+        f"The model estimates a {probability * 100:.1f}% no-show risk score for this appointment."
     )
     st.subheader("Key Factors Influencing Prediction")
 
@@ -396,3 +384,6 @@ if st.button("Predict No-Show Risk"):
             "A model-agnostic method such as SHAP can be added for deeper explanations."
         )
 
+
+
+Picked up draggable item chatgpt:conversation:6b1572f4-fae4-83e8-8786-6dd2ec2b0fa8.
