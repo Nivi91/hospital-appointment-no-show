@@ -1,6 +1,4 @@
-streamlit
 pandas
 scikit-learn
 joblib
 xgboost
-huggingface_hub
